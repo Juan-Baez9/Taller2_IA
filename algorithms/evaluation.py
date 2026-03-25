@@ -41,5 +41,41 @@ def evaluation_function(state: GameState) -> float:
     - Consider edge cases: no pending deliveries, no hunters nearby.
     - A good evaluation function balances delivery progress with hunter avoidance.
     """
-    # TODO: Implement your code here
-    return 0.0
+    if state.is_win():
+        return 1000.0
+    if state.is_lose():
+        return -1000.0
+
+    pos_dron = state.get_drone_position()
+    if pos_dron is None:
+        return 0.0
+
+    dx, dy = pos_dron
+    cazadores = state.get_hunter_positions()
+    entregas = state.get_pending_deliveries()
+
+    # entre más cerca a una entrega mejor
+    if entregas:
+        dist_min = min(abs(dx - ex) + abs(dy - ey) for (ex, ey) in entregas)
+        factor_entrega = -2.0 * dist_min
+    else:
+        factor_entrega = 500.0
+
+    # penalizar según qué tan cerca están los cazadores
+    factor_cazadores = 0.0
+    for (cx, cy) in cazadores:
+        dist = abs(dx - cx) + abs(dy - cy)
+        if dist == 0:
+            factor_cazadores -= 900.0
+        elif dist <= 2:
+            factor_cazadores -= 200.0 / dist
+        elif dist <= 5:
+            factor_cazadores -= 50.0 / dist
+
+    # menos entregas pendientes = mejor estado
+    factor_pendientes = -50.0 * len(entregas)
+
+    factor_score = state.get_score() * 0.1
+
+    total = factor_entrega + factor_cazadores + factor_pendientes + factor_score
+    return max(-999.0, min(999.0, total))

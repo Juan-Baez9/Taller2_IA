@@ -100,14 +100,6 @@ class ExpectimaxAgent(MultiAgentSearchAgent):
 
     Each hunter acts randomly with probability self.prob and greedily
     (worst-case / MIN) with probability 1 - self.prob.
-
-    * When prob = 0:  behaves like Minimax (hunters always play optimally).
-    * When prob = 1:  pure expectimax (hunters always play uniformly at random).
-    * When 0 < prob < 1: weighted combination that correctly models the
-      actual MixedHunterAgent used at game-play time.
-
-    Chance node formula:
-        value = (1 - p) * min(child_values) + p * mean(child_values)
     """
 
     def get_action(self, state: GameState) -> Directions | None:
@@ -123,5 +115,55 @@ class ExpectimaxAgent(MultiAgentSearchAgent):
         - Do NOT prune in expectimax (unlike alpha-beta).
         - self.prob is set via the constructor argument prob.
         """
-        # TODO: Implement your code here
-        return None
+        
+        def expectimax(estado, profundidad, agente_idx):
+            # Si se acaba el juego o llegamos al límite de profundidad, evaluamos el estado
+            if estado.is_win() or estado.is_lose() or profundidad == 0:
+                return self.evaluation_function(estado)
+
+            acciones = estado.get_legal_actions(agente_idx)
+            # Si el agente está acorralado y no tiene movimientos, devolvemos el puntaje actual
+            if not acciones:
+                return self.evaluation_function(estado)
+
+            # Si el siguiente turno vuelve a ser del dron (agente 0), se completa un ciclo y bajamos la profundidad
+            num_agentes = estado.get_num_agents()
+            siguiente_agente = (agente_idx + 1) % num_agentes
+            siguiente_prof = profundidad - 1 if siguiente_agente == 0 else profundidad
+
+            # Simulamos todos los movimientos posibles y calculamos sus valores recursivamente
+            valores = [
+                expectimax(estado.generate_successor(agente_idx, a), siguiente_prof, siguiente_agente)
+                for a in acciones
+            ]
+
+            # Turno del dron (nodo MAX): buscamos maximizar la utilidad
+            if agente_idx == 0:
+                return max(valores)
+
+            # Turno del cazador (nodo CHANCE): aplicamos la fórmula de probabilidad mixta
+            valor_greedy    = min(valores)
+            valor_aleatorio = sum(valores) / len(valores)
+            return (1 - self.prob) * valor_greedy + self.prob * valor_aleatorio
+
+
+        # Arranque del algoritmo desde la raíz
+        acciones_legales = state.get_legal_actions(0)
+        
+        # Seguro anticaídas: si el dron no tiene salida, se queda quieto para no crashear
+        if not acciones_legales:
+            return Directions.STOP
+
+        mejor_accion = acciones_legales[0]
+        mejor_valor  = float('-inf')
+
+        # Probamos cada acción inicial del dron y nos quedamos con la que proyecte el mejor futuro
+        for accion in acciones_legales:
+            sucesor = state.generate_successor(0, accion)
+            valor = expectimax(sucesor, self.depth, 1)
+            
+            if valor > mejor_valor:
+                mejor_valor  = valor
+                mejor_accion = accion
+
+        return mejor_accion
