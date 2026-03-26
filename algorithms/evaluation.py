@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from world.game_state import GameState
+from algorithms.utils import bfs_distance, dijkstra
 
 
 def evaluation_function(state: GameState) -> float:
@@ -41,5 +42,62 @@ def evaluation_function(state: GameState) -> float:
     - Consider edge cases: no pending deliveries, no hunters nearby.
     - A good evaluation function balances delivery progress with hunter avoidance.
     """
-    # TODO: Implement your code here
+    # params
+    layout = state.get_layout()
+    drone_pos = state.get_drone_position()
+    hunter_positions = state.get_hunter_positions()
+    pending_deliveries = state.get_pending_deliveries()
+    score = state.get_score()
+    
+    # componente base
+    score_base = score / 100.0
+    
+    # (d) penalziacion por entregas pendientes
+    delivery_penalty = len(pending_deliveries) * 10
+    
+    # si no hay entregas pendientes se retorna el mejor puntage
+    if not pending_deliveries:
+      return min(1000.0, score_base)
+    
+    # (a) distancia a la entrega mas cercana
+    
+    min_delivery_distance = float('inf')
+    for delivery in pending_deliveries:
+      dist = bfs_distance(layout, drone_pos, delivery, hunter_restricted=False)
+      if dist < min_delivery_distance:
+        min_delivery_distance = dist
+    
+    delivery_component = -min_delivery_distance * 5 if min_delivery_distance != float('inf') else -50
+    
+    # (b) distancia de cazadores a dron
+    hunter_threat = 0.0
+    if hunter_positions:
+      min_hunter_distance = float('inf')
+      for hunter_pos in hunter_positions:
+        dist = bfs_distance(layout, hunter_pos, drone_pos, hunter_restricted=True)
+        if dist < min_hunter_distance:
+          min_hunter_distance = dist
+      
+      # mas cerca mas peligro
+      if min_hunter_distance != float('inf'):
+        hunter_threat = -100.0 / (min_hunter_distance + 1)
+      else:
+        hunter_threat = 0.0
+    
+    # (f) urgencia a las entregas
+    urgency_bonus = 0.0
+    if pending_deliveries and min_delivery_distance != float('inf'):
+      for delivery in pending_deliveries:
+        drone_delivery_dist = bfs_distance(layout, drone_pos, delivery, hunter_restricted=False)
+        can_reach_first = True
+        for hunter_pos in hunter_positions:
+          hunter_delivery_dist = bfs_distance(layout, hunter_pos, delivery, hunter_restricted=True)
+          if hunter_delivery_dist <= drone_delivery_dist:
+            can_reach_first = False
+            break
+        if can_reach_first and drone_delivery_dist != float('inf'):
+          urgency_bonus += 20.0
+    
+    evaluation = score_base + delivery_component + hunter_threat + urgency_bonus - delivery_penalty
+    return max(-1000.0, min(1000.0, evaluation))
     return 0.0

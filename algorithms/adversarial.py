@@ -65,8 +65,44 @@ class MinimaxAgent(MultiAgentSearchAgent):
         - The next agent is (agent_index + 1) % num_agents. Depth decreases after all agents have moved (full ply).
         - Return the ACTION (not the value) that maximizes the minimax value for the drone.
         """
-        # TODO: Implement your code here
-        return None
+
+        ret = self.minimax(state, self.index, self.depth)
+
+
+        return ret
+    
+    def minimax(self, state: GameState, agent_index: int, depth: int) -> Directions | None:
+        """
+        funcion recursiva que implementa el algoritmo minimax, devuelve la mejor accion
+        """
+        if state.is_win() or state.is_lose() or depth == 0:
+            return self.evaluation_function(state)
+        
+        #si es agente MAX (dron)
+        if agent_index == 0:
+            best_value = float('-inf')
+            best_action = None
+            for action in state.get_legal_actions(agent_index):
+                successor = state.generate_successor(agent_index, action)
+                value = self.minimax(successor, (agent_index + 1) % state.get_num_agents(), depth - 1)
+                if value > best_value:
+                    best_value = value
+                    best_action = action
+            return best_action
+        
+        #si es agente MIN (cazador)
+        else:
+            best_value = float('inf')
+            for action in state.get_legal_actions(agent_index):
+                successor = state.generate_successor(agent_index, action)
+                value = self.minimax(successor, (agent_index + 1) % state.get_num_agents(), depth - 1)
+                if value < best_value:
+                    best_value = value
+            return best_value
+
+
+    
+    
 
 
 class AlphaBetaAgent(MultiAgentSearchAgent):
@@ -90,8 +126,43 @@ class AlphaBetaAgent(MultiAgentSearchAgent):
         - Update beta at MIN nodes: beta = min(beta, value).
         - Pass alpha and beta through the recursive calls.
         """
-        # TODO: Implement your code here (BONUS)
-        return None
+        ret = self.alfabeta(state, self.index, self.depth, float('-inf'), float('inf'))
+        return ret
+    
+    def alfabeta(self, state: GameState, agent_index: int, depth: int, alpha: float, beta: float) -> Directions | None:
+        """
+        funcion recursiva que implementa el algoritmo alpha-beta, devuelve la mejor accion
+        """
+        if state.is_win() or state.is_lose() or depth == 0:
+            return self.evaluation_function(state)
+        
+        # si es agente MAX (dron)
+        if agent_index == 0:
+            best_value = float('-inf')
+            best_action = None
+            for action in state.get_legal_actions(agent_index):
+            successor = state.generate_successor(agent_index, action)
+            value = self.alfabeta(successor, (agent_index + 1) % state.get_num_agents(), depth - 1, alpha, beta)
+            if value > best_value:
+                best_value = value
+                best_action = action
+            alpha = max(alpha, best_value)
+            if best_value > beta:  # prune
+                break
+            return best_action
+        
+        # si es agente MIN (cazador)
+        else:
+            best_value = float('inf')
+            for action in state.get_legal_actions(agent_index):
+            successor = state.generate_successor(agent_index, action)
+            value = self.alfabeta(successor, (agent_index + 1) % state.get_num_agents(), depth - 1, alpha, beta)
+            if value < best_value:
+                best_value = value
+            beta = min(beta, best_value)
+            if best_value < alpha:  # prune
+                break
+            return best_value
 
 
 class ExpectimaxAgent(MultiAgentSearchAgent):
